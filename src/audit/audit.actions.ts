@@ -36,6 +36,9 @@ export const AuditAction = {
   STOCK_REQUEST_APPROVED: 'STOCK_REQUEST_APPROVED',
   STOCK_REQUEST_REJECTED: 'STOCK_REQUEST_REJECTED',
 
+  // Productos
+  PRODUCT_UPDATED: 'PRODUCT_UPDATED',
+
   // Flota y rutas
   TRUCK_CREATED: 'TRUCK_CREATED',
   TRUCK_UPDATED: 'TRUCK_UPDATED',
@@ -71,6 +74,7 @@ export const AuditEntity = {
   ROUTE_STOP: 'ROUTE_STOP',
   CUSTOMER: 'CUSTOMER',
   SALES_ZONE: 'SALES_ZONE',
+  PRODUCT: 'PRODUCT',
 } as const;
 
 export type AuditEntityType = (typeof AuditEntity)[keyof typeof AuditEntity];

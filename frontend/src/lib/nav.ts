@@ -22,6 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Aprobación de ajustes', href: '/dashboard/stock-requests', permissions: ['INVENTORY_MODIFY'], group: 'Gestión' },
 
   { label: 'Picking', href: '/picking', permissions: ['PICKING_EXECUTE'], group: 'Operación' },
+  { label: 'Carga manual', href: '/operations/manual-load', permissions: ['INVENTORY_MODIFY'], group: 'Operación' },
   { label: 'Stock: reubicar / contar', href: '/operations/stock', permissions: ['INVENTORY_COUNT'], group: 'Operación' },
   { label: 'Punto de Control 1', href: '/checking', permissions: ['CHECKING_EXECUTE'], group: 'Operación' },
 

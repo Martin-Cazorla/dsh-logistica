@@ -10,16 +10,23 @@ import { StockAvailabilityService } from './services/stock-availability.service'
 import { InventoryController } from './inventory.controller';
 import { OccupationController } from './controllers/occupation.controller';
 import { InventoryGateway } from './inventory.gateway';
+import { ManualLoadController } from './manual-load/manual-load.controller';
+import { ManualLoadService } from './manual-load/manual-load.service';
 
 @Module({
   // AuthModule exporta JwtModule: el gateway verifica el token del handshake.
   imports: [PrismaModule, AuthModule],
-  controllers: [InventoryController, OccupationController],
+  controllers: [
+    InventoryController,
+    OccupationController,
+    ManualLoadController,
+  ],
   providers: [
     InventoryService,
     OccupationService,
     StockRequestsService,
     StockAvailabilityService,
+    ManualLoadService,
     InventoryGateway,
   ],
   exports: [InventoryService, OccupationService, InventoryGateway],

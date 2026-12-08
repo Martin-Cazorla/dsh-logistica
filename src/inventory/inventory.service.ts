@@ -30,7 +30,7 @@ type Tx = Prisma.TransactionClient;
 
 /** Valor centinela de lote (Inventory.lotNumber es NOT NULL). */
 export const NO_LOT = 'SIN_LOTE';
-const MANUAL_LOT = 'CARGA_MANUAL';
+export const MANUAL_LOT = 'CARGA_MANUAL';
 const MAX_BATCH_LOCATIONS = 5000;
 const RACK_LEVELS = ['A', 'B', 'C', 'D', 'E'];
 

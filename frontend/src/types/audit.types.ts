@@ -52,6 +52,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   STOCK_REQUEST_CREATED: 'Solicitud de ajuste',
   STOCK_REQUEST_APPROVED: 'Solicitud aprobada',
   STOCK_REQUEST_REJECTED: 'Solicitud rechazada',
+  PRODUCT_UPDATED: 'Medidas / peso de producto',
   TRUCK_CREATED: 'Camión creado',
   TRUCK_UPDATED: 'Camión modificado',
   ROUTE_CREATED: 'Hoja de ruta creada',
