@@ -37,7 +37,7 @@ export default function Header() {
             ☰
           </button>
           <h1 className="text-lg font-bold tracking-tight text-white sm:text-xl">
-            DSH Logística
+            Log Fred
           </h1>
           <span className="hidden rounded-full border border-blue-500/40 bg-blue-900/60 px-3 py-1 text-xs font-semibold text-blue-300 sm:inline-block">
             WMS / ERP

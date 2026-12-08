@@ -20,7 +20,7 @@ export default function HomePage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-900 text-white">
       <div className="text-center">
         <h2 className="text-xl font-semibold">
-          Cargando sistema DSH Logística...
+          Cargando sistema Log Fred...
         </h2>
       </div>
     </div>

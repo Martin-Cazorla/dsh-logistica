@@ -25,19 +25,23 @@ export default function Sidebar() {
     return [...map.entries()];
   }, [user?.role]);
 
+  // Whole path segments only: '/operations/stock' must not match
+  // '/operations/stock-comparison'.
   const isActive = (href: string) =>
-    href === '/dashboard' ? pathname === href : pathname.startsWith(href);
+    href === '/dashboard'
+      ? pathname === href
+      : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
     <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-slate-800 bg-slate-900 p-4 text-slate-200 md:flex">
       <div>
         <div className="mb-6 flex items-center gap-3 px-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-lg font-black text-slate-950">
-            D
+            L
           </div>
           <div>
             <h2 className="text-base font-extrabold tracking-wide text-white">
-              DSH Logística
+              Log Fred
             </h2>
             <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-400">
               WMS / ERP

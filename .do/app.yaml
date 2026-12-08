@@ -1,0 +1,147 @@
+# DigitalOcean App Platform spec for Log Fred (WMS / ERP).
+# Create the app with:  doctl apps create --spec .do/app.yaml
+# Update it with:       doctl apps update <app-id> --spec .do/app.yaml
+# See DEPLOY.md for the full procedure (database first, then secrets).
+#
+# Routing: frontend and backend share the same domain.
+#   /api       -> logfred-api (REST, prefix kept)
+#   /socket.io -> logfred-api (real-time occupancy, WebSocket over wss://)
+#   /          -> logfred-web (Next.js)
+# Same origin means the browser needs no CORS for the API, the socket uses
+# wss:// automatically, and adding a custom domain later needs no rebuild.
+
+name: logfred
+region: nyc
+
+ingress:
+  rules:
+    - match:
+        path:
+          prefix: /api
+      component:
+        name: logfred-api
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /socket.io
+      component:
+        name: logfred-api
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /
+      component:
+        name: logfred-web
+
+databases:
+  # Existing Managed PostgreSQL cluster (2 GB, NYC), created beforehand: an app
+  # spec cannot size a production cluster. See DEPLOY.md, step 1.
+  - name: logfred-db
+    engine: PG
+    production: true
+    cluster_name: logfred-db
+    db_name: logfred
+    db_user: logfred
+
+services:
+  - name: logfred-api
+    github:
+      repo: Martin-Cazorla/dsh-logistica
+      branch: main
+      deploy_on_push: true
+    source_dir: backend
+    environment_slug: node-js
+    build_command: npm run build
+    run_command: npm run start:prod
+    http_port: 8080
+    # Keep ONE instance: the WebSocket item locks live in process memory
+    # (scaling out needs the socket.io Redis adapter first).
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-2gb
+    health_check:
+      http_path: /api/health
+      initial_delay_seconds: 20
+      period_seconds: 10
+      timeout_seconds: 5
+      success_threshold: 1
+      failure_threshold: 3
+    envs:
+      - key: NODE_ENV
+        # Run time only: at build time it would make npm skip devDependencies
+        # (Nest CLI, TypeScript) and the build would fail.
+        value: production
+        scope: RUN_TIME
+      - key: DATABASE_URL
+        # Includes sslmode=require. The API appends connection_limit=15 and
+        # pool_timeout=20 when the URL does not set them (see DB_CONNECTION_LIMIT).
+        value: ${logfred-db.DATABASE_URL}
+        scope: RUN_TIME
+      - key: DB_CONNECTION_LIMIT
+        value: "15"
+        scope: RUN_TIME
+      - key: JWT_SECRET
+        type: SECRET
+        scope: RUN_TIME
+      - key: CORS_ORIGINS
+        # Add the custom subdomain here (comma-separated) when it is set up.
+        value: ${APP_URL}
+        scope: RUN_TIME
+      # Used only by `npm run seed:prod` from the console (first deploy).
+      # Delete both from the app settings once the admin exists.
+      - key: ADMIN_EMAIL
+        type: SECRET
+        scope: RUN_TIME
+      - key: ADMIN_PASSWORD
+        type: SECRET
+        scope: RUN_TIME
+
+  - name: logfred-web
+    github:
+      repo: Martin-Cazorla/dsh-logistica
+      branch: main
+      deploy_on_push: true
+    source_dir: frontend
+    environment_slug: node-js
+    build_command: npm run build
+    # next start reads PORT and binds to 0.0.0.0 by default.
+    run_command: npm start
+    http_port: 8080
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-1gb
+    health_check:
+      http_path: /login
+      initial_delay_seconds: 20
+      period_seconds: 10
+      timeout_seconds: 5
+      failure_threshold: 3
+    envs:
+      - key: NODE_ENV
+        # Run time only: at build time it would make npm skip devDependencies
+        # (Nest CLI, TypeScript) and the build would fail.
+        value: production
+        scope: RUN_TIME
+      - key: NEXT_PUBLIC_API_URL
+        # Inlined into the JS bundle by `next build`: it MUST be available at
+        # build time. Relative on purpose (same domain as the API).
+        value: /api
+        scope: RUN_AND_BUILD_TIME
+
+jobs:
+  # Runs before every deploy. If a migration fails, the deploy is aborted and
+  # the previous version keeps serving traffic.
+  - name: migrate
+    kind: PRE_DEPLOY
+    github:
+      repo: Martin-Cazorla/dsh-logistica
+      branch: main
+      deploy_on_push: true
+    source_dir: backend
+    environment_slug: node-js
+    build_command: npx prisma generate
+    run_command: npx prisma migrate deploy
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    envs:
+      - key: DATABASE_URL
+        value: ${logfred-db.DATABASE_URL}
+        scope: RUN_TIME

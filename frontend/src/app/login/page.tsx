@@ -41,7 +41,7 @@ export default function LoginPage() {
         {/* Encabezado e Identificación de Empresa */}
         <div className="text-center">
           <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            DSH Logística
+            Log Fred
           </h1>
           <p className="mt-2 text-sm text-slate-400">
             Sistema de gestión de operaciones logísticas. Ingrese sus

@@ -3,7 +3,7 @@ import { ReactNode } from 'react';
 import { AuthProvider } from '@/context/AuthContext';
 
 export const metadata = {
-  title: 'DSH Logística - WMS / ERP',
+  title: 'Log Fred - WMS / ERP',
   description: 'Sistema de Gestión de Almacenes y Envíos Mayoristas',
 };
 

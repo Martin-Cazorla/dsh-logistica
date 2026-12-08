@@ -7,15 +7,24 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import { useAuth } from '@/context/AuthContext';
 import { ordersService } from '@/services/orders.service';
 import { customersService } from '@/services/customers.service';
-import { inventoryService } from '@/services/inventory.service';
 import { usersService } from '@/services/users.service';
 import { pickingService } from '@/services/picking.service';
 import { getApiErrorMessage } from '@/lib/axios';
 import { can } from '@/lib/permissions';
 import { formatDate, formatDateTime, formatNumber } from '@/lib/format';
 import { Customer } from '@/types/customers.types';
-import { CatalogProduct, OrderListItem, OrdersPage as OrdersPageData } from '@/types/orders.types';
-import { ORDER_STATUS_LABELS, OrderStatus } from '@/types/picking.types';
+import {
+  CatalogProduct,
+  OrderListItem,
+  OrdersPage as OrdersPageData,
+  PickingHistory,
+  PickingHistoryTask,
+  SHIPPING_TYPE_LABELS,
+  ShippingType,
+  TransportOption,
+  shippingLabel,
+} from '@/types/orders.types';
+import { ORDER_STATUS_LABELS, OrderStatus, SHORT_REASON_LABELS } from '@/types/picking.types';
 import { ManagedUser } from '@/types/users.types';
 import {
   Alert,
@@ -52,7 +61,7 @@ interface DraftLine {
 
 export default function OrdersPage() {
   return (
-    <ProtectedRoute requiredPermissions={['ORDERS_MANAGE']}>
+    <ProtectedRoute requiredPermissions={['ORDERS_CREATE']}>
       <OrdersScreen />
     </ProtectedRoute>
   );
@@ -74,6 +83,8 @@ function OrdersScreen() {
   const [assignTarget, setAssignTarget] = useState<OrderListItem | null>(null);
 
   const showMoney = salesEnabled && can(user?.role, 'SALES_VIEW');
+  const canManage = can(user?.role, 'ORDERS_MANAGE');
+  const isSellerUser = user?.role === 'SELLER';
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -105,6 +116,22 @@ function OrdersScreen() {
       .catch(() => setSalesEnabled(false));
   }, []);
 
+  // La hoja de preparación se abre en una pestaña propia, sin el layout del
+  // panel, lista para imprimir en A4.
+  const openPrint = (id: string) => {
+    window.open(`/print/orders/${id}`, '_blank', 'noopener');
+  };
+
+  // El listado no trae el historial de picking: se carga el detalle completo.
+  const openDetail = async (order: OrderListItem) => {
+    setDetail(order);
+    try {
+      setDetail(await ordersService.getById(order.id));
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'No se pudo cargar el historial del pedido.'));
+    }
+  };
+
   const cancelOrder = async (order: OrderListItem) => {
     const reason = prompt(`Motivo de cancelación del pedido ${order.orderNumber}:`);
     if (!reason?.trim()) return;
@@ -121,7 +148,11 @@ function OrdersScreen() {
     <div>
       <PageHeader
         title="Pedidos"
-        subtitle="Alta de pedidos, asignación de pickers y seguimiento hasta la entrega."
+        subtitle={
+          isSellerUser
+            ? 'Sus pedidos. Sólo se puede vender lo que hay disponible entre todos los depósitos.'
+            : 'Alta de pedidos, asignación de pickers y seguimiento hasta la entrega.'
+        }
         actions={<Button onClick={() => setCreateOpen(true)}>+ Nuevo pedido</Button>}
       />
 
@@ -189,7 +220,8 @@ function OrdersScreen() {
                 <th className="px-4 py-3">Pedido</th>
                 <th className="px-4 py-3">Cliente / Entrega</th>
                 <th className="px-4 py-3">Carga</th>
-                <th className="px-4 py-3">Pickers</th>
+                <th className="px-4 py-3">Vendedor</th>
+                {canManage && <th className="px-4 py-3">Pickers</th>}
                 <th className="px-4 py-3">Estado</th>
                 {showMoney && <th className="px-4 py-3 text-right">Total</th>}
                 <th className="px-4 py-3 text-right">Acciones</th>
@@ -199,7 +231,7 @@ function OrdersScreen() {
               {data.items.map((o) => (
                 <tr key={o.id}>
                   <td className="px-4 py-3">
-                    <button className="font-mono font-bold text-amber-300 hover:underline" onClick={() => setDetail(o)}>
+                    <button className="font-mono font-bold text-amber-300 hover:underline" onClick={() => openDetail(o)}>
                       {o.orderNumber}
                     </button>
                     <p className="text-xs text-slate-500">{formatDateTime(o.createdAt)}</p>
@@ -216,10 +248,19 @@ function OrdersScreen() {
                     {formatNumber(Number(o.totalVolumeM3), 2)} m³
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-300">
+                    {o.seller ? (
+                      `${o.seller.firstName} ${o.seller.lastName}`
+                    ) : (
+                      <span className="text-slate-500">Sin vendedor asignado</span>
+                    )}
+                  </td>
+                  {canManage && (
+                  <td className="px-4 py-3 text-xs text-slate-300">
                     {o.pickerAssignments.length === 0
                       ? <span className="text-slate-500">Sin asignar</span>
                       : o.pickerAssignments.map((a) => `${a.user.firstName} ${a.user.lastName}`).join(', ')}
                   </td>
+                  )}
                   <td className="px-4 py-3">
                     <Badge tone={STATUS_TONES[o.status]}>{ORDER_STATUS_LABELS[o.status]}</Badge>
                     {o.route && <p className="mt-1 text-[11px] text-sky-300">Hoja {o.route.code}</p>}
@@ -231,12 +272,15 @@ function OrdersScreen() {
                   )}
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-2">
-                      {(o.status === 'PENDING' || o.status === 'IN_PICKING') && (
+                      <Button size="sm" variant="secondary" onClick={() => openPrint(o.id)}>
+                        Imprimir
+                      </Button>
+                      {canManage && (o.status === 'PENDING' || o.status === 'IN_PICKING') && (
                         <Button size="sm" variant="secondary" onClick={() => setAssignTarget(o)}>
                           Pickers
                         </Button>
                       )}
-                      {(o.status === 'PENDING' || o.status === 'IN_PICKING') && (
+                      {canManage && (o.status === 'PENDING' || o.status === 'IN_PICKING') && (
                         <Button size="sm" variant="danger" onClick={() => cancelOrder(o)}>
                           Cancelar
                         </Button>
@@ -256,9 +300,13 @@ function OrdersScreen() {
           onClose={() => setCreateOpen(false)}
           onCreated={async (order) => {
             setCreateOpen(false);
-            setSuccess(`Pedido ${order.orderNumber} creado. Asigne pickers para iniciar el armado.`);
+            setSuccess(
+              canManage
+                ? `Pedido ${order.orderNumber} creado y stock reservado (${order.warehouses.map((w) => w.name).join(' + ')}). Asigne pickers para iniciar el armado.`
+                : `Pedido ${order.orderNumber} creado.`,
+            );
             await load();
-            setAssignTarget(order);
+            if (canManage) setAssignTarget(order);
           }}
         />
       )}
@@ -280,11 +328,30 @@ function OrdersScreen() {
           <div className="space-y-3 text-sm">
             <div className="grid gap-2 sm:grid-cols-3">
               <p><span className="text-slate-500">Cliente:</span> <strong>{detail.customer.name}</strong></p>
-              <p><span className="text-slate-500">Depósito:</span> {detail.sourceWarehouse.name}</p>
               <p>
-                <span className="text-slate-500">Entrega:</span> {formatDate(detail.deliveryDateFrom)} –{' '}
+                <span className="text-slate-500">Depósitos:</span>{' '}
+                {detail.warehouses.length > 0 ? detail.warehouses.map((w) => w.name).join(' + ') : 'Sin asignar'}
+              </p>
+              <p>
+                <span className="text-slate-500">Envío:</span>{' '}
+                {shippingLabel(detail.shippingType, detail.transport?.name)}
+              </p>
+              <p>
+                <span className="text-slate-500">Entrega estimada:</span> {formatDate(detail.estimatedDeliveryDate)}
+              </p>
+              <p>
+                <span className="text-slate-500">Ventana:</span> {formatDate(detail.deliveryDateFrom)} –{' '}
                 {formatDate(detail.deliveryDateTo)}
               </p>
+              <p>
+                <span className="text-slate-500">Vendedor:</span>{' '}
+                {detail.seller ? `${detail.seller.firstName} ${detail.seller.lastName}` : 'Sin asignar'}
+              </p>
+            </div>
+            <div className="flex justify-end">
+              <Button size="sm" variant="secondary" onClick={() => openPrint(detail.id)}>
+                Imprimir hoja de preparación
+              </Button>
             </div>
             {detail.notes && <p className="text-slate-400">{detail.notes}</p>}
             <table className="min-w-full text-xs">
@@ -311,6 +378,8 @@ function OrdersScreen() {
                 ))}
               </tbody>
             </table>
+
+            {detail.pickingHistory && <PickingHistoryView history={detail.pickingHistory} />}
           </div>
         )}
       </Modal>
@@ -333,13 +402,20 @@ function CreateOrderModal({
 }) {
   const [customerSearch, setCustomerSearch] = useState('');
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const { user } = useAuth();
+  const isSellerUser = user?.role === 'SELLER';
+  const [sellers, setSellers] = useState<ManagedUser[]>([]);
+  const [sellerId, setSellerId] = useState('');
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [addressId, setAddressId] = useState('');
-  const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
-  const [warehouseId, setWarehouseId] = useState('');
+  const [orderNumber, setOrderNumber] = useState('');
+  const [shippingType, setShippingType] = useState<ShippingType | ''>('');
+  const [transports, setTransports] = useState<TransportOption[]>([]);
+  const [transportId, setTransportId] = useState('');
   const [productSearch, setProductSearch] = useState('');
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [lines, setLines] = useState<DraftLine[]>([]);
+  const [estimatedDate, setEstimatedDate] = useState('');
   const [deliveryFrom, setDeliveryFrom] = useState('');
   const [deliveryTo, setDeliveryTo] = useState('');
   const [notes, setNotes] = useState('');
@@ -347,14 +423,24 @@ function CreateOrderModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Administrador / Gestor eligen el vendedor (rol Vendedor activo); el
+  // Vendedor carga siempre a su propio nombre.
   useEffect(() => {
-    inventoryService
-      .getWarehousesList()
-      .then((list) => {
-        setWarehouses(list);
-        if (list[0]) setWarehouseId(list[0].id);
-      })
-      .catch(() => setWarehouses([]));
+    if (isSellerUser) {
+      setSellerId(user?.id ?? '');
+      return;
+    }
+    usersService
+      .list({ role: 'SELLER', isActive: true })
+      .then(setSellers)
+      .catch(() => setSellers([]));
+  }, [isSellerUser, user?.id]);
+
+  useEffect(() => {
+    ordersService
+      .listTransports()
+      .then(setTransports)
+      .catch(() => setTransports([]));
   }, []);
 
   useEffect(() => {
@@ -372,16 +458,18 @@ function CreateOrderModal({
     return () => clearTimeout(t);
   }, [customerSearch]);
 
+  // Búsqueda sólo por código / descripción / EAN: el disponible es el total
+  // consolidado de todos los depósitos (el depósito y la ubicación de cada
+  // bulto se asignan al registrar el pedido).
   useEffect(() => {
-    if (!warehouseId) return;
     const t = setTimeout(() => {
       ordersService
-        .searchProducts({ search: productSearch.trim() || undefined, warehouseId })
+        .searchProducts({ search: productSearch.trim() || undefined })
         .then(setProducts)
         .catch(() => setProducts([]));
     }, 300);
     return () => clearTimeout(t);
-  }, [productSearch, warehouseId]);
+  }, [productSearch]);
 
   const totals = useMemo(
     () =>
@@ -408,8 +496,20 @@ function CreateOrderModal({
 
   const submit = async () => {
     setError(null);
-    if (!customer || !addressId || !warehouseId) {
-      setError('Seleccione cliente, dirección de entrega y depósito.');
+    if (!orderNumber.trim()) {
+      setError('Ingrese el número de presupuesto.');
+      return;
+    }
+    if (!customer || !addressId) {
+      setError('Seleccione cliente y dirección de entrega.');
+      return;
+    }
+    if (!shippingType) {
+      setError('Seleccione el tipo de envío.');
+      return;
+    }
+    if (shippingType === 'EXPRESO' && !transportId) {
+      setError('Seleccione el expreso que realiza el envío.');
       return;
     }
     if (lines.length === 0) {
@@ -420,22 +520,27 @@ function CreateOrderModal({
       setError('Las cantidades deben ser enteros mayores a 0.');
       return;
     }
+    // No se vende lo que no hay: el backend también lo rechaza.
     const over = lines.filter((l) => l.bultos > l.product.availableBultos);
-    if (
-      over.length > 0 &&
-      !confirm(
-        `Stock disponible insuficiente para: ${over.map((l) => l.product.sku).join(', ')}. ¿Registrar el pedido igualmente? (quedará con faltantes en el picking)`,
-      )
-    ) {
+    if (over.length > 0) {
+      setError(
+        `Stock disponible insuficiente: ${over
+          .map((l) => `${l.product.sku} (pedido ${l.bultos}, disponible ${l.product.availableBultos})`)
+          .join(', ')}. Ajuste las cantidades.`,
+      );
       return;
     }
 
     setSaving(true);
     try {
       const order = await ordersService.create({
+        orderNumber: orderNumber.trim(),
         customerId: customer.id,
         addressId,
-        sourceWarehouseId: warehouseId,
+        ...(isSellerUser || !sellerId ? {} : { sellerId }),
+        shippingType,
+        ...(shippingType === 'EXPRESO' ? { transportId } : {}),
+        estimatedDeliveryDate: estimatedDate || undefined,
         deliveryDateFrom: deliveryFrom || undefined,
         deliveryDateTo: deliveryTo || undefined,
         notes: notes.trim() || undefined,
@@ -465,7 +570,11 @@ function CreateOrderModal({
           <Button variant="secondary" onClick={onClose}>
             Cancelar
           </Button>
-          <Button onClick={submit} loading={saving}>
+          <Button
+            onClick={submit}
+            loading={saving}
+            disabled={lines.some((l) => l.bultos > l.product.availableBultos)}
+          >
             Registrar pedido
           </Button>
         </>
@@ -475,6 +584,16 @@ function CreateOrderModal({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-3">
+          <Field label="N° de presupuesto (N° de pedido)">
+            <input
+              className={inputClass}
+              placeholder="Número del presupuesto del sistema externo"
+              maxLength={50}
+              value={orderNumber}
+              onChange={(e) => setOrderNumber(e.target.value)}
+            />
+          </Field>
+
           <Field label="Cliente">
             {customer ? (
               <div className="flex items-center justify-between rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2">
@@ -504,6 +623,8 @@ function CreateOrderModal({
                             setCustomer(c);
                             const def = c.addresses.find((a) => a.isDefault) ?? c.addresses[0];
                             setAddressId(def?.id ?? '');
+                            // Precarga el vendedor de cuenta del cliente
+                            if (!isSellerUser) setSellerId(c.accountSellerId ?? '');
                           }}
                         >
                           <span className="font-bold text-white">{c.name}</span>
@@ -530,21 +651,64 @@ function CreateOrderModal({
             </Field>
           )}
 
-          <Field label="Depósito de origen">
+          <Field label="Vendedor (opcional)">
+            {isSellerUser ? (
+              <p className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200">
+                {user?.fullName} <span className="text-xs text-slate-500">(usted)</span>
+              </p>
+            ) : (
+              <select
+                className={inputClass}
+                value={sellerId}
+                onChange={(e) => setSellerId(e.target.value)}
+              >
+                <option value="">Sin vendedor asignado</option>
+                {sellers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.fullName}
+                    {customer?.accountSellerId === s.id ? ' · vendedor de cuenta' : ''}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+
+          <Field label="Tipo de envío">
             <select
               className={inputClass}
-              value={warehouseId}
+              value={shippingType}
               onChange={(e) => {
-                setWarehouseId(e.target.value);
-                setLines([]);
+                const v = e.target.value as ShippingType | '';
+                setShippingType(v);
+                if (v !== 'EXPRESO') setTransportId('');
               }}
             >
-              {warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
+              <option value="">Seleccione…</option>
+              <option value="DSH_TRANSPORT">{SHIPPING_TYPE_LABELS.DSH_TRANSPORT} (transporte propio)</option>
+              <option value="EXPRESO">{SHIPPING_TYPE_LABELS.EXPRESO} (interior / otra provincia)</option>
             </select>
+          </Field>
+
+          {shippingType === 'EXPRESO' && (
+            <Field label="Expreso">
+              <select className={inputClass} value={transportId} onChange={(e) => setTransportId(e.target.value)}>
+                <option value="">Seleccione el expreso…</option>
+                {transports.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+              {transports.length === 0 && (
+                <p className="mt-1 text-xs text-amber-400">
+                  No hay expresos cargados. Un Gestor puede darlos de alta en Transportes.
+                </p>
+              )}
+            </Field>
+          )}
+
+          <Field label="Fecha estimada de entrega">
+            <input type="date" className={inputClass} value={estimatedDate} onChange={(e) => setEstimatedDate(e.target.value)} />
           </Field>
 
           <div className="grid grid-cols-2 gap-3">
@@ -604,11 +768,19 @@ function CreateOrderModal({
                   <li key={l.product.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                     <span className="min-w-0 flex-1 truncate">
                       <span className="font-mono font-bold text-amber-300">{l.product.sku}</span> {l.product.name}
+                      <span
+                        className={`block text-[11px] ${l.bultos > l.product.availableBultos ? 'font-bold text-red-400' : 'text-slate-500'}`}
+                      >
+                        Disponible: {l.product.availableBultos}
+                        {l.bultos > l.product.availableBultos &&
+                          ` · supera el disponible por ${l.bultos - l.product.availableBultos}`}
+                      </span>
                     </span>
                     <input
                       type="number"
                       min={1}
-                      className={`${inputClass} w-20`}
+                      className={`${inputClass} w-20 ${l.bultos > l.product.availableBultos ? 'border-red-500 text-red-300' : ''}`}
+                      aria-invalid={l.bultos > l.product.availableBultos}
                       value={l.bultos}
                       onChange={(e) => {
                         const v = Math.max(1, Math.floor(Number(e.target.value) || 1));
@@ -741,5 +913,96 @@ function AssignPickersModal({
         </ul>
       )}
     </Modal>
+  );
+}
+
+// =============================================================================
+// HISTORIAL DE PREPARACIÓN (MULTI-PICKER)
+// =============================================================================
+
+const TASK_STATUS_LABEL: Record<PickingHistoryTask['status'], string> = {
+  PENDING: 'Pendiente',
+  PICKED: 'Tomado',
+  SHORT: 'Faltante',
+  CANCELLED: 'Cancelada',
+};
+
+const STOCK_REQUEST_LABEL: Record<'PENDING' | 'APPROVED' | 'REJECTED', string> = {
+  PENDING: 'cuarentena: ajuste pendiente',
+  APPROVED: 'ajuste aprobado',
+  REJECTED: 'ajuste rechazado (bulto liberado)',
+};
+
+function PickingHistoryView({ history }: { history: PickingHistory }) {
+  if (history.tasks.length === 0) return null;
+  return (
+    <div className="space-y-2 border-t border-slate-800 pt-3">
+      <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Preparación</p>
+      {history.byPicker.length > 0 && (
+        <div className="flex flex-wrap gap-2 text-xs">
+          {history.byPicker.map((p) => (
+            <span key={p.pickerId} className="rounded-full bg-slate-800 px-3 py-1 text-slate-200">
+              <strong>{p.name}</strong>: {p.bultos} bultos · {p.tasks} {p.tasks === 1 ? 'toma' : 'tomas'}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="overflow-x-auto">
+        <table className="min-w-full text-xs">
+          <thead className="text-left text-slate-500">
+            <tr>
+              <th className="py-1 pr-2">#</th>
+              <th className="pr-2">Artículo</th>
+              <th className="pr-2">Depósito / ubicación</th>
+              <th className="pr-2 text-right">Tomado</th>
+              <th className="pr-2">Estado</th>
+              <th className="pr-2">Picker</th>
+              <th>Incidencia</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800">
+            {history.tasks.map((t) => (
+              <tr key={t.id} className="align-top">
+                <td className="py-1.5 pr-2 font-mono text-slate-400">{t.sequence}</td>
+                <td className="pr-2">
+                  <span className="font-mono text-amber-300">{t.sku}</span> {t.productName}
+                </td>
+                <td className="pr-2">
+                  {t.warehouse.name} · <span className="font-mono">{t.locationCode}</span>
+                  {t.replacesLocationCode && (
+                    <span className="block text-sky-300">↻ reemplazo de {t.replacesLocationCode}</span>
+                  )}
+                </td>
+                <td className="pr-2 text-right tabular-nums">
+                  {t.status === 'PENDING' ? '—' : t.pickedQty}/{t.quantity}
+                </td>
+                <td className="pr-2">
+                  <span className={t.status === 'SHORT' ? 'text-red-300' : t.status === 'PICKED' ? 'text-emerald-300' : 'text-slate-400'}>
+                    {TASK_STATUS_LABEL[t.status]}
+                  </span>
+                </td>
+                <td className="pr-2">
+                  {t.pickedBy ?? (t.assignedTo ? `${t.assignedTo} (asignada)` : '—')}
+                  {t.pickedAt && <span className="block text-slate-500">{formatDateTime(t.pickedAt)}</span>}
+                </td>
+                <td>
+                  {t.shortReason ? (
+                    <span className="text-red-200">
+                      {t.quantity - t.pickedQty} · {SHORT_REASON_LABELS[t.shortReason]}
+                      {t.notes ? ` — ${t.notes}` : ''}
+                      {t.stockRequest && (
+                        <span className="block text-slate-400">{STOCK_REQUEST_LABEL[t.stockRequest.status]}</span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="text-slate-600">—</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }

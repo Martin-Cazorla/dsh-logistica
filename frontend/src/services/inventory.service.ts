@@ -4,6 +4,7 @@ import api from '@/lib/axios';
 import {
   WarehouseOccupancy,
   InventoryStock,
+  PaginatedStock,
   PhysicalLocation,
   CreateWarehouseDto,
   BatchLocationDto,
@@ -44,7 +45,30 @@ export interface StockAdjustmentRecord {
  * Antes este archivo creaba su propia instancia sin interceptor: todas las
  * llamadas de inventario viajaban sin Authorization.
  */
+export interface StockAvailabilityResponse {
+  warehouses: Array<{ id: string; name: string }>;
+  items: Array<{
+    productId: string;
+    sku: string;
+    name: string;
+    unitsPerBox: number;
+    /** warehouseId -> bultos disponibles (físico − reservado). */
+    byWarehouse: Record<string, number>;
+    total: number;
+  }>;
+  generatedAt: string;
+}
+
 export const inventoryService = {
+  /** Stock DISPONIBLE por depósito, sin ubicaciones (consulta del Vendedor). */
+  async getAvailability(search?: string): Promise<StockAvailabilityResponse> {
+    const response = await api.get<StockAvailabilityResponse>(
+      '/inventory/availability',
+      { params: search ? { search } : {} },
+    );
+    return response.data;
+  },
+
   // Resumen de ocupación de depósitos (m³)
   async getWarehouseOccupancy(): Promise<WarehouseOccupancy[]> {
     const response = await api.get<WarehouseOccupancy[]>('/inventory/occupancy');
@@ -84,7 +108,13 @@ export const inventoryService = {
   },
 
   async updateLocationsCapacity(
-    updates: Array<{ id: string; capacity: number }>,
+    updates: Array<{
+      id: string;
+      capacity?: number;
+      lengthM?: number;
+      widthM?: number;
+      heightM?: number;
+    }>,
   ) {
     const response = await api.put('/inventory/locations/capacity', {
       updates,
@@ -107,6 +137,24 @@ export const inventoryService = {
       params: {
         ...(warehouseId ? { warehouseId } : {}),
         ...(search ? { search } : {}),
+      },
+    });
+    return response.data;
+  },
+
+  /** Paginated stock list (operator screen). */
+  async getStockPage(params: {
+    warehouseId?: string;
+    search?: string;
+    page: number;
+    limit?: number;
+  }): Promise<PaginatedStock> {
+    const response = await api.get<PaginatedStock>('/inventory/stock', {
+      params: {
+        page: params.page,
+        limit: params.limit ?? 50,
+        ...(params.warehouseId ? { warehouseId: params.warehouseId } : {}),
+        ...(params.search ? { search: params.search } : {}),
       },
     });
     return response.data;

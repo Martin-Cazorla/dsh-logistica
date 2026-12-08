@@ -177,7 +177,7 @@ export default function RouteSheetView({
 
       <div className="grid gap-3 rounded-xl border border-slate-700 bg-slate-800 p-4 sm:grid-cols-4">
         <div>
-          <p className="text-[11px] uppercase text-slate-500">Hoja</p>
+          <p className="text-[11px] uppercase text-slate-500">Log Fred · Hoja de ruta</p>
           <p className="font-mono text-lg font-black text-amber-300">{route.code}</p>
           <Badge tone={ROUTE_TONES[route.status]}>{ROUTE_STATUS_LABELS[route.status]}</Badge>
         </div>

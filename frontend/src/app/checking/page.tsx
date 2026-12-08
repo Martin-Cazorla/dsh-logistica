@@ -3,7 +3,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import ProtectedRoute from '@/components/ProtectedRoute';
+import AppShell from '@/components/layout/AppShell';
 import { checkingService } from '@/services/checking.service';
 import { CheckingOrder } from '@/types/checking.types';
 
@@ -126,8 +126,10 @@ export default function CheckingPage() {
   };
 
   return (
-    <ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'ADMIN']}>
-      <div className="min-h-screen bg-slate-900 text-slate-100 p-3 sm:p-6 font-sans">
+    // AppShell: same header + side navigation as the rest of the system,
+    // so the operator can go back to the dashboard or any other module.
+    <AppShell permissions={['CHECKING_EXECUTE']}>
+      <div className="font-sans">
         {/* Encabezado Principal */}
         <div className="flex justify-between items-center bg-slate-800 p-4 rounded-xl border border-slate-700 shadow-md mb-6">
           <div>
@@ -380,6 +382,6 @@ export default function CheckingPage() {
           </div>
         )}
       </div>
-    </ProtectedRoute>
+    </AppShell>
   );
 }

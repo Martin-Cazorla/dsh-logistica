@@ -26,6 +26,8 @@ import {
 
 type TabKey = 'STOCK' | 'MINE';
 
+const STOCK_PAGE_SIZE = 50;
+
 /**
  * Pantalla del PICKER para inventario:
  *  - Reubicación física de pallets (aplica inmediatamente: no cambia cantidades).
@@ -46,6 +48,9 @@ function OperatorStockScreen() {
   const [warehouseId, setWarehouseId] = useState('');
   const [search, setSearch] = useState('');
   const [stock, setStock] = useState<InventoryStock[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [requests, setRequests] = useState<StockRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -69,12 +74,25 @@ function OperatorStockScreen() {
     setLoading(true);
     setError(null);
     try {
-      setStock(await inventoryService.getStockList(warehouseId, search.trim() || undefined));
+      const result = await inventoryService.getStockPage({
+        warehouseId,
+        search: search.trim() || undefined,
+        page,
+        limit: STOCK_PAGE_SIZE,
+      });
+      setStock(result.data);
+      setTotalPages(result.meta.totalPages);
+      setTotal(result.meta.total);
     } catch (err) {
       setError(getApiErrorMessage(err, 'No se pudo cargar el stock.'));
     } finally {
       setLoading(false);
     }
+  }, [warehouseId, search, page]);
+
+  // A new warehouse or search starts again from the first page.
+  useEffect(() => {
+    setPage(1);
   }, [warehouseId, search]);
 
   const loadRequests = useCallback(async () => {
@@ -158,6 +176,30 @@ function OperatorStockScreen() {
                 </li>
               ))}
             </ul>
+          )}
+
+          {!loading && total > 0 && (
+            <nav
+              aria-label="Paginación del stock"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400"
+            >
+              <span>
+                Página {page} de {totalPages} · {total} registros
+              </span>
+              <div className="flex gap-2">
+                <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                  Anterior
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Siguiente
+                </Button>
+              </div>
+            </nav>
           )}
         </>
       ) : requests.length === 0 ? (
