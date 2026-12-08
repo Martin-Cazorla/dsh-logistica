@@ -61,7 +61,7 @@ export interface OrderPrintSheet {
   sellerName: string | null;
   notes: string | null;
   shippingType: ShippingType;
-  /** "Transporte DSH" o "Expreso: <nombre>". */
+  /** "Transporte Log Fred" o "Expreso: <nombre>". */
   shippingLabel: string;
   /** Total real: preparado (tomas confirmadas) + planificado (pendientes). */
   totalBultos: number;
@@ -135,7 +135,7 @@ export function shippingLabel(
 ): string {
   return type === ShippingType.EXPRESO
     ? `Expreso: ${transportName ?? 'sin indicar'}`
-    : 'Transporte DSH';
+    : 'Transporte Log Fred';
 }
 
 /** Bultos que cuenta una toma: preparado si se confirmó, planificado si no. */

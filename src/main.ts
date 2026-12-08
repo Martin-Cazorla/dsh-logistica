@@ -47,7 +47,7 @@ async function bootstrap() {
   // 5. Swagger sólo fuera de producción
   if (process.env.NODE_ENV !== 'production') {
     const config = new DocumentBuilder()
-      .setTitle('DSH Logística - WMS / ERP API')
+      .setTitle('Log Fred - WMS / ERP API')
       .setDescription(
         'Documentación de la API para el sistema de gestión logística',
       )

@@ -74,7 +74,7 @@ enum PaymentTerm {
 
 // Logística de entrega del pedido
 enum ShippingType {
-  DSH_TRANSPORT // Transporte propio (Transporte DSH)
+  DSH_TRANSPORT // Transporte propio (Transporte Log Fred)
   EXPRESO // Expreso al interior / otra provincia (Order.transportId)
 }
 

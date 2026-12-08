@@ -18,13 +18,13 @@ export interface CatalogProduct {
 export type ShippingType = 'DSH_TRANSPORT' | 'EXPRESO';
 
 export const SHIPPING_TYPE_LABELS: Record<ShippingType, string> = {
-  DSH_TRANSPORT: 'Transporte DSH',
+  DSH_TRANSPORT: 'Transporte Log Fred',
   EXPRESO: 'Expreso',
 };
 
-/** "Transporte DSH" o "Expreso: <nombre>". */
+/** "Transporte Log Fred" o "Expreso: <nombre>". */
 export function shippingLabel(type: ShippingType, transportName?: string | null): string {
-  return type === 'EXPRESO' ? `Expreso: ${transportName ?? 'sin indicar'}` : 'Transporte DSH';
+  return type === 'EXPRESO' ? `Expreso: ${transportName ?? 'sin indicar'}` : 'Transporte Log Fred';
 }
 
 export interface TransportOption {

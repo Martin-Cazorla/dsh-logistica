@@ -76,7 +76,7 @@ function PrintSheet({ id }: { id: string }) {
       <header className="mb-4 border-b-2 border-black pb-3">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-widest">DSH Logística · Hoja de preparación</p>
+            <p className="text-[11px] font-bold uppercase tracking-widest">Log Fred · Hoja de preparación</p>
             <h1 className="mt-1 text-2xl font-black">Pedido / Presupuesto N° {sheet.orderNumber}</h1>
           </div>
           <div className="text-right text-[11px]">

@@ -75,7 +75,7 @@ export class CreateOrderDto {
   @IsOptional()
   sellerId?: string;
 
-  /** Transporte DSH (propio) o Expreso. */
+  /** Transporte Log Fred (propio) o Expreso. */
   @IsEnum(ShippingType, { message: 'Seleccione el tipo de envío.' })
   shippingType: ShippingType;
 

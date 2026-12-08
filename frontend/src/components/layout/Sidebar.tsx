@@ -33,11 +33,11 @@ export default function Sidebar() {
       <div>
         <div className="mb-6 flex items-center gap-3 px-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-lg font-black text-slate-950">
-            D
+            L
           </div>
           <div>
             <h2 className="text-base font-extrabold tracking-wide text-white">
-              DSH Logística
+              Log Fred
             </h2>
             <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-400">
               WMS / ERP
