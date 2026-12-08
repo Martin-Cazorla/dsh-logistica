@@ -79,6 +79,11 @@ export interface InventoryStock {
   updatedAt: string;
 }
 
+export interface PaginatedStock {
+  data: InventoryStock[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
 export interface PackingListItem {
   id?: string;
   productSku: string;

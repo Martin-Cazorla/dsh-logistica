@@ -14,7 +14,7 @@ import { inventoryService } from '@/services/inventory.service';
 import PalletLabelModal from '@/components/PalletLabelModal';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from '@/context/AuthContext';
-import { SOCKET_URL } from '@/lib/axios';
+import { getSocketUrl } from '@/lib/axios';
 import CapacityFields, {
   CapacityDraft,
   EMPTY_CAPACITY_DRAFT,
@@ -400,7 +400,7 @@ export default function InventoryPage() {
   useEffect(() => {
     if (!authToken) return;
 
-    const newSocket = io(SOCKET_URL, {
+    const newSocket = io(getSocketUrl(), {
       transports: ['websocket'],
       auth: { token: authToken },
     });

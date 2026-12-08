@@ -4,6 +4,7 @@ import api from '@/lib/axios';
 import {
   WarehouseOccupancy,
   InventoryStock,
+  PaginatedStock,
   PhysicalLocation,
   CreateWarehouseDto,
   BatchLocationDto,
@@ -136,6 +137,24 @@ export const inventoryService = {
       params: {
         ...(warehouseId ? { warehouseId } : {}),
         ...(search ? { search } : {}),
+      },
+    });
+    return response.data;
+  },
+
+  /** Paginated stock list (operator screen). */
+  async getStockPage(params: {
+    warehouseId?: string;
+    search?: string;
+    page: number;
+    limit?: number;
+  }): Promise<PaginatedStock> {
+    const response = await api.get<PaginatedStock>('/inventory/stock', {
+      params: {
+        page: params.page,
+        limit: params.limit ?? 50,
+        ...(params.warehouseId ? { warehouseId: params.warehouseId } : {}),
+        ...(params.search ? { search: params.search } : {}),
       },
     });
     return response.data;

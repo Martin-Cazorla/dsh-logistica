@@ -7,24 +7,30 @@ import axios, {
 } from 'axios';
 
 /**
- * URL base de la API (incluye el prefijo /api). Antes el fallback apuntaba a
- * :3000 (el propio Next.js) y inventory.service.ts creaba un segundo cliente
- * Axios SIN token, por lo que esas llamadas nunca iban autenticadas.
+ * API base URL (including the /api prefix). Inlined at BUILD time by Next.js.
+ * It may be absolute (local dev: http://localhost:3001/api) or relative
+ * ("/api" in production, where App Platform serves frontend and backend on
+ * the same domain): a relative URL keeps working when the domain changes,
+ * without rebuilding.
  */
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
 /**
- * Origen del backend para Socket.IO. Si se pasa la URL con "/api", socket.io
- * la interpreta como el namespace "/api" (inexistente) y la conexión falla.
+ * Backend origin for Socket.IO (browser only). The "/api" path must NOT be
+ * passed: socket.io would read it as the "/api" namespace and fail. With a
+ * relative API_URL the socket goes to the page's own origin, so it uses
+ * wss:// automatically on https.
  */
-export const SOCKET_URL = (() => {
+export function getSocketUrl(): string {
+  const base =
+    typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
   try {
-    return new URL(API_URL).origin;
+    return new URL(API_URL, base).origin;
   } catch {
     return 'http://localhost:3001';
   }
-})();
+}
 
 export const TOKEN_STORAGE_KEY = 'token';
 export const USER_STORAGE_KEY = 'user';
