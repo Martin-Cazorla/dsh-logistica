@@ -1,6 +1,7 @@
 // dsh-logistica/src/main.ts
 
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { existsSync } from 'node:fs';
@@ -20,7 +21,11 @@ function loadEnv() {
 async function bootstrap() {
   loadEnv();
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // The stock comparison sends the rows of a whole spreadsheet (tens of
+  // thousands of rows); Express defaults to 100kb.
+  app.useBodyParser('json', { limit: '10mb' });
   const logger = new Logger('Bootstrap');
 
   // 1. Prefijo global '/api' para todos los endpoints HTTP

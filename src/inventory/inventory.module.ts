@@ -12,6 +12,8 @@ import { OccupationController } from './controllers/occupation.controller';
 import { InventoryGateway } from './inventory.gateway';
 import { ManualLoadController } from './manual-load/manual-load.controller';
 import { ManualLoadService } from './manual-load/manual-load.service';
+import { StockComparisonController } from './stock-comparison/stock-comparison.controller';
+import { StockComparisonService } from './stock-comparison/stock-comparison.service';
 
 @Module({
   // AuthModule exporta JwtModule: el gateway verifica el token del handshake.
@@ -20,6 +22,7 @@ import { ManualLoadService } from './manual-load/manual-load.service';
     InventoryController,
     OccupationController,
     ManualLoadController,
+    StockComparisonController,
   ],
   providers: [
     InventoryService,
@@ -27,6 +30,7 @@ import { ManualLoadService } from './manual-load/manual-load.service';
     StockRequestsService,
     StockAvailabilityService,
     ManualLoadService,
+    StockComparisonService,
     InventoryGateway,
   ],
   exports: [InventoryService, OccupationService, InventoryGateway],

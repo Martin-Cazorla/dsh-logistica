@@ -19,6 +19,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Análisis por zona', href: '/dashboard/analytics', permissions: ['ANALYTICS_VIEW'], group: 'Gestión' },
   { label: 'Zonas de venta', href: '/dashboard/zones', permissions: ['CUSTOMERS_MANAGE'], group: 'Gestión' },
   { label: 'Inventario / Ubicaciones', href: '/dashboard/inventory', permissions: ['INVENTORY_MODIFY'], group: 'Gestión' },
+  { label: 'Comparar stock', href: '/operations/stock-comparison', permissions: ['INVENTORY_MODIFY'], group: 'Gestión' },
   { label: 'Aprobación de ajustes', href: '/dashboard/stock-requests', permissions: ['INVENTORY_MODIFY'], group: 'Gestión' },
 
   { label: 'Picking', href: '/picking', permissions: ['PICKING_EXECUTE'], group: 'Operación' },

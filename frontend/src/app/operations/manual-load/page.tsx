@@ -736,6 +736,14 @@ function SummaryTab({ warehouseId, warehouseName }: { warehouseId: string; wareh
     }
   }, [warehouseId, search, missingOnly]);
 
+  /** Prints exactly what the summary shows (same search and filter). */
+  const printSummary = () => {
+    const query = new URLSearchParams({ warehouseId });
+    if (search.trim()) query.set('search', search.trim());
+    if (missingOnly) query.set('missingMeasures', 'true');
+    window.open(`/print/stock?${query.toString()}`, '_blank');
+  };
+
   useEffect(() => {
     const t = setTimeout(() => void load(), 300);
     return () => clearTimeout(t);
@@ -757,6 +765,15 @@ function SummaryTab({ warehouseId, warehouseName }: { warehouseId: string; wareh
         />
         <Button variant="secondary" size="lg" onClick={() => void load()} aria-label="Actualizar resumen">
           ↻
+        </Button>
+        <Button
+          variant="secondary"
+          size="lg"
+          onClick={printSummary}
+          disabled={!summary || summary.items.length === 0}
+          aria-label={search.trim() ? `Imprimir stock filtrado por "${search.trim()}"` : 'Imprimir stock'}
+        >
+          🖨<span className="hidden sm:inline">Imprimir</span>
         </Button>
       </div>
 
@@ -801,7 +818,7 @@ function SummaryTab({ warehouseId, warehouseName }: { warehouseId: string; wareh
                   </p>
                 </div>
                 <div className="shrink-0 text-right tabular-nums">
-                  <p className="text-lg font-extrabold text-amber-300">{item.totalBultos} bultos</p>
+                  <p className="text-lg font-extrabold text-amber-300">{item.totalBultos} {item.totalBultos === 1 ? 'bulto' : 'bultos'}</p>
                   <p className="text-xs text-slate-400">
                     {item.totalUnits.toLocaleString('es-AR')} u. ({item.unitsPerBox} u/bulto)
                   </p>

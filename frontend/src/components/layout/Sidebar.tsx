@@ -25,8 +25,12 @@ export default function Sidebar() {
     return [...map.entries()];
   }, [user?.role]);
 
+  // Whole path segments only: '/operations/stock' must not match
+  // '/operations/stock-comparison'.
   const isActive = (href: string) =>
-    href === '/dashboard' ? pathname === href : pathname.startsWith(href);
+    href === '/dashboard'
+      ? pathname === href
+      : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
     <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-slate-800 bg-slate-900 p-4 text-slate-200 md:flex">
